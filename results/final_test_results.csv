@@ -1,0 +1,3 @@
+target,selected_model,selection_cv_r2_mean,tuned_cv_r2_mean,test_r2,test_mae,test_rmse,best_params
+난방,GradientBoostingRegressor,0.997537485642318,0.9980781647405417,0.9980921533569577,0.3346494134105056,0.44593660103715127,"{'model__learning_rate': 0.1, 'model__max_depth': 3, 'model__n_estimators': 200}"
+냉방,GradientBoostingRegressor,0.9742117104721777,0.9813463052779593,0.982386953953455,0.8956110527346316,1.2774882305945192,"{'model__learning_rate': 0.1, 'model__max_depth': 3, 'model__n_estimators': 200}"
