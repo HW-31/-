@@ -205,6 +205,74 @@ def run_cooling_prediction(model, feature_order, allowed_values, training_combin
     print("참고: 원본 데이터셋 문서에 부하 단위가 기재되어 있지 않습니다.")
 
 
+def describe_lower_load(load_name, load_a, load_b):
+    """두 설계안 중 각 부하가 더 낮은 쪽을 설명한다."""
+    if isclose(load_a, load_b, rel_tol=1e-9, abs_tol=1e-9):
+        print(f"{load_name}: 설계안 A와 설계안 B가 동등합니다.")
+    elif load_a < load_b:
+        print(f"{load_name}: 설계안 A의 부하가 더 낮습니다.")
+    else:
+        print(f"{load_name}: 설계안 B의 부하가 더 낮습니다.")
+
+
+def run_design_comparison(
+    heating_model,
+    cooling_model,
+    feature_order,
+    allowed_values,
+    training_combinations,
+):
+    """두 설계안의 난방/냉방 부하와 단순 합계를 비교한다."""
+    print("\n===== 설계안 A 입력 =====")
+    design_a = collect_building_input(feature_order, allowed_values)
+    print("\n===== 설계안 B 입력 =====")
+    design_b = collect_building_input(feature_order, allowed_values)
+
+    warn_if_unseen_combination(design_a, feature_order, training_combinations)
+    warn_if_unseen_combination(design_b, feature_order, training_combinations)
+
+    heating_a = predict_heating_load(heating_model, feature_order, design_a)
+    cooling_a = predict_cooling_load(cooling_model, feature_order, design_a)
+    heating_b = predict_heating_load(heating_model, feature_order, design_b)
+    cooling_b = predict_cooling_load(cooling_model, feature_order, design_b)
+    total_a = heating_a + cooling_a
+    total_b = heating_b + cooling_b
+
+    # 합산 부하는 난방/냉방 예측값을 더한 비교 지표로만 사용한다.
+    print("\n===== 설계안별 부하 비교 =====")
+    print(f"{'부하 항목':<14}{'설계안 A':>14}{'설계안 B':>14}")
+    print("-" * 42)
+    print(f"{'난방 부하':<14}{heating_a:>14.2f}{heating_b:>14.2f}")
+    print(f"{'냉방 부하':<14}{cooling_a:>14.2f}{cooling_b:>14.2f}")
+    print(f"{'합산 부하':<14}{total_a:>14.2f}{total_b:>14.2f}")
+
+    print("\n===== 비교 결과 =====")
+    describe_lower_load("난방 부하", heating_a, heating_b)
+    describe_lower_load("냉방 부하", cooling_a, cooling_b)
+    if isclose(total_a, total_b, rel_tol=1e-9, abs_tol=1e-9):
+        print("합산 부하 기준: 설계안 A와 설계안 B가 동등합니다.")
+    elif total_a < total_b:
+        print("합산 부하 기준: 설계안 A의 부하가 더 낮습니다.")
+    else:
+        print("합산 부하 기준: 설계안 B의 부하가 더 낮습니다.")
+
+    if total_a == 0:
+        print("설계안 A의 합산 부하가 0이므로 감소율을 계산할 수 없습니다.")
+    else:
+        change_rate = (total_a - total_b) / total_a * 100
+        if isclose(total_a, total_b, rel_tol=1e-9, abs_tol=1e-9):
+            print("설계안 B의 합산 부하 변화율: 0.00% (변화 없음)")
+        elif change_rate > 0:
+            print(f"설계안 B의 합산 부하 변화율: +{change_rate:.2f}% (부하 감소)")
+        else:
+            print(f"설계안 B의 합산 부하 변화율: {change_rate:.2f}% (부하 증가)")
+
+    print(
+        "주의: 합산 부하는 난방/냉방 부하의 단순 비교 지표입니다. "
+        "실제 에너지 소비량이나 전기요금을 의미하지 않습니다."
+    )
+
+
 def main():
     """메뉴를 표시하고 사용자가 선택한 기능을 실행한다."""
     heating_model, feature_order, allowed_values, training_combinations = load_resources()
@@ -215,6 +283,7 @@ def main():
         print("\n===== 건물 냉난방 부하 예측 시스템 =====")
         print("1. 난방 부하 예측")
         print("2. 냉방 부하 예측")
+        print("3. 건물 설계별 에너지 효율 비교")
         print("0. 프로그램 종료")
         choice = input("메뉴를 선택하세요: ").strip()
 
@@ -232,11 +301,19 @@ def main():
                 allowed_values,
                 training_combinations,
             )
+        elif choice == "3":
+            run_design_comparison(
+                heating_model,
+                cooling_model,
+                feature_order,
+                allowed_values,
+                training_combinations,
+            )
         elif choice == "0":
             print("프로그램을 종료합니다.")
             break
         else:
-            print("오류: 1, 2 또는 0을 입력해 주세요.")
+            print("오류: 1, 2, 3 또는 0을 입력해 주세요.")
 
 
 if __name__ == "__main__":
